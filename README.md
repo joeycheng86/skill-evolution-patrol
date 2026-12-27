@@ -1,57 +1,66 @@
 # 技能进化巡检机制
 
-> 让 Agent 每天夜里自己复盘、自己改技能，但改什么、改没改对，人能看懂、能审计、能叫停。
+> 让 Agent 夜里复盘，白天用真实任务检验。改了哪条、凭什么改、改坏了怎么退，都能在台账里查到。
 
-Agent 用久了会犯同样的错：查一半下结论、凭记忆给步骤、把探索路线记成已批准。每次靠人纠正，纠正完下次还犯，因为纠正只活在那次对话里。
+举个例子。让 Agent 做比价，同一张表里有的型号写套装价，有的写单件价。纠正一次，眼前的表能改好，下次换个对话还会重犯。我想把这些纠正留在技能里，也想知道哪条修改真的有用。
 
-这个机制把纠正变成制度：**每晚定时巡检前一天的对话，把重复错误写进 Agent 自己的技能和工作约定，次日验证改动有没有生效，两周后用台账决定这个机制本身去留。**
+这套做法只用一份提示词和一本台账。**先观察，再小改，最后看同类任务的结果。** 一个偶然错误可以记下来，不必立刻变成所有任务的永久规则。
 
-不是算法优化，不跑训练。就是一份提示词 + 一本台账 + 几条护栏。已真实运行，台账里有生效、待验证、试行三种状态的真实条目。
+[巡检提示词](templates/巡检提示词模板.md) · [台账模板](templates/台账模板.md) · [完整演练与验收](examples/比价巡检演练.md)
 
-## 怎么跑
+## 十分钟试跑
 
-每晚固定时间（回写记忆之前），Agent 执行一次巡检：
+1. 先用[虚构比价案例](examples/比价巡检演练.md)测试。给 Agent 一份临时技能副本，将[提示词](templates/巡检提示词模板.md)里的模式设为 `只读`。检查它能否区分一次错误和两次独立错误。
+2. 复制[台账模板](templates/台账模板.md)到自己的私有目录。填好执行者、时区、可读来源、允许修改的文件、备份位置和复查日。工作台账及备份不要提交到公开仓库。
+3. 在得到授权的测试目录演练一次备份、修改、回读和还原。没有写权限或备份不可靠时，保留只读模式。
+4. 验收通过后，按实际授权启用定时任务。建议在每天凌晨的记忆回写之前执行，使用前一日已保存的、获准读取的摘要。仓库提供模板，调度和文件访问由你的 Agent 环境提供。
 
-1. **审昨天**：读前一天对话记录、用户纠正、错误与返工、定时任务异常。数据源读不到就如实标注跳过，不假装审过。
-2. **验旧改**：台账里 pending 的改动，逐条看昨天有没有同类任务检验过：生效标 effective，没检验继续 pending，改坏了标 reverted 并回滚。
-3. **定新改**：新信号按门槛分级（见护栏），最多改 3 项。
-4. **留痕**：改前备份、改后回读、台账登记证据和改动内容。
-5. **简报**：有改动或需人裁定才报，无事静默。
+## 夜里做什么
 
-## 护栏（这套机制的灵魂）
+| 步骤 | 判断 | 结果 |
+|---|---|---|
+| 核对来源 | 昨天有哪些可用证据？哪些没有权限或无法读取？ | 标明范围和缺口，缺证据不下结论 |
+| 验证旧改动 | 同类任务是否真的触发新规则，输出是否符合预设标准？ | 有证据才判生效，未遇到同类任务就等 |
+| 选择新改动 | 同一个问题出现了几次？有没有明确纠正？ | 单次先观察，达到门槛后再检查授权 |
+| 改动并回读 | 备份可还原吗？实际变化和计划一样吗？ | 每项单独留证，失败立即停下 |
+| 简报 | 有改动、失败或需要人决定的事吗？ | 有就报，否则静默 |
 
-- **两信号才改**：≥2 起独立事件，或用户明确纠正一次，才允许直接改技能。单起事件只记 **B 级试行**：写下试行口径，再遇一次才升级。防的是拿一次偶然当规律，越改越偏。
-- **每天最多 3 项**：改多了验证不过来，也分不清哪项生效。
-- **改前备份，改后回读**：备份按日期存，改完读回来确认落盘，不报「应该改好了」。
-- **只改自己的**：只改自建技能和流程约定；系统技能只读；记忆库规则本身、定时任务频率不动。
-- **红线只提议**：碰四条红线（不可逆/花钱/改规则/对外）的优化，只写提议等人裁定，不自决。
-- **台账两周复查**：机制跑满两周，人看台账裁定继续、降频还是砍掉。看三件事：改动生效多少、回滚多少、重复纠正有没有变少。机制自己也要被审计，防巡检变成凑数表演。
+**数据范围以本地规则为准。** 若只允许读取当天会话原文，凌晨巡检只能用授权范围内的前日摘要、已脱敏的纠正记录或任务结果。没有摘要就注明缺失，跳过依赖它的判断。不要为巡检额外调阅昨天的原始对话。
 
-## 台账长什么样
+## 哪些能改，哪些要等
 
-每条改动一行状态：`pending`（待次日验证）/ `effective`（已验证生效）/ `reverted`（改坏回滚）/ `B级试行`（单起观察）。每条带证据：哪天、用户原话或事件、改了哪个文件的哪一节。
+- **两起独立事件，或一次用户明确纠正。** 同一次任务的对话、日志、转述算一起。纠正要有适用场景，不能把一次偏好扩大到所有任务。
+- **每天最多 3 项。** 同一维护范围共享当日额度，补跑也算。每项对应一个可单独验证、单独回退的改动。
+- **只改获准的自建技能。** 系统技能、共享记忆规则、授权范围和定时任务设置不动。涉及不可逆操作、付款绑卡、改规则或对外发布时只提议，等人裁定。
+- **改前备份，改后回读。** 写入成功只说明文件变了。同类任务实际做对了，才有理由判定规则生效。
 
-真实样例（脱敏）：
+## 如何看台账
 
-- 购物对比技能新增「统一字段、全量清点」：证据是一天内多次被纠正字段不统一、漏品牌、漏组合链接里的隐藏型号。次日同类任务全程统一口径、无纠正复发，标 effective。
-- 工具选型技能新增「入网同意」：证据是把「发了批准链接」误记成「用户已批准」。改动写明：发链接不等于同意，用户说不了解即暂不同意，先讲清暴露什么、如何退出，再等明确点头。
-- B 级试行：语音转写含糊时猜测意图并启动动作，单起无明确纠正，只记试行口径「转写不清只复述确认」，再遇升级。
+| 状态 | 进入条件 | 下一步 |
+|---|---|---|
+| B 级试行 | 只有一起事件，无明确纠正 | 只记观察，第二起独立证据出现后再评估 |
+| `pending` | 技能改动已回读，等待验证 | 至少观察一个完整自然日，再查同类任务 |
+| `effective` | 后续同类任务触发规则、通过预设验收，未出现相关退步 | 保留证据，复发时重新评估 |
+| `reverted` | 改动已撤回，恢复结果已回读验证 | 记录原因和复测结果 |
 
-## 为什么不用算法自进化
+撤回尚未成功时，标记“恢复待处理”并停止写入，不得提前记为 `reverted`。
 
-市面上有 DSPy/GEPA 类技能优化工具，适合有评测集的编码场景。个人 Agent 的错误大多是流程性的：查一半下结论、口径不统一、同意状态记错。这类错误没有自动评分函数，证据就是用户的纠正原话。台账机制把证据、改动、验证串成链，人随时能查「这条规则为什么存在、生效没有」。
+举三个典型判断：
 
-## 快速开始
+- 比价表漏了套装内型号。先固定比较字段，再用含套装的新任务核对逐项覆盖率。
+- 工具接入时发出了批准链接。台账仍记“等待同意”，只有用户明确批准才变更状态。
+- 语音转写含糊，Agent 猜错了意思。先记一次观察，当前任务先澄清，避免直接启动操作。
 
-1. 给你的 Agent 建一个每晚定时任务，提示词用 `templates/巡检提示词模板.md`。
-2. 台账文件用 `templates/台账模板.md`，备份目录按日期分。
-3. 定两周后的复查日期，写进日历或定时任务。
-4. 头几天看简报，确认它改的是真问题不是凑数；凑数就收紧门槛或停掉。
+## 两周后还要不要跑
+
+分开看三件事：实际改了多少、多少得到检验、同类任务还有多少需要重复纠正。台账模板给出了分母和算例。没有同类任务时标“样本不足”，不能把用户没再抱怨当成有效。两周后由人决定继续、降频或停用。
 
 ## 许可
 
-MIT。
+[MIT](LICENSE)
 
-## English Summary
+## English summary
 
-**Skill Evolution Patrol** — a nightly self-review loop that turns user corrections into durable agent behavior. Each night the agent audits yesterday's conversations, verifies whether previous skill edits actually took effect, and applies at most three new edits. Guardrails: two independent signals (or one explicit user correction) before any direct edit, single incidents stay as B-level trials, backup before editing and read-back after, red-line items only proposed never self-decided. A ledger tracks every change as effective / pending / reverted, and after two weeks the human audits the ledger to keep, slow down, or kill the mechanism itself. No training, no optimization algorithms — one prompt, one ledger, a few guardrails.
+**Skill Evolution Patrol** is a Markdown workflow for reviewing an agent’s own skills. Start in read-only mode with the [worked example](examples/比价巡检演练.md). Review only evidence you are allowed to read. If raw conversations are restricted to the current day, use approved summaries for the previous day or record the gap.
+
+Two independent incidents or one explicit correction qualify a change for consideration. Apply at most three authorized edits per day, back up each file, and check the result. Mark an edit effective only after a later task exercises the rule and passes its acceptance test. Verify every rollback. After two weeks, a human reviews the evidence and decides whether to continue. The repository contains templates and an example in Chinese. It does not schedule jobs or grant access.
