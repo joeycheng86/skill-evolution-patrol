@@ -1,6 +1,6 @@
 # 技能进化巡检机制
 
-**v1.1.0** · [台账](templates/台账模板.md)新增跨端合并记录。[归档巡检示例](examples/归档巡检复查.md)演示怎样从一条纠正追到下一次实际运行。
+**v1.2.0** · [一次解释器选错的复盘](examples/解释器与同步副本.md)演示怎样查清谁改了文件、哪份技能在用，以及为什么改完正文还要检查示例。
 
 > 让 Agent 夜里复盘，白天用真实任务检验。改了哪条、凭什么改、改坏了怎么退，都能在台账里查到。
 
@@ -9,6 +9,16 @@
 这套做法只用一份提示词和一本台账。**先观察，再小改，最后看同类任务的结果。** 一个偶然错误可以记下来，不必立刻变成所有任务的永久规则。
 
 [巡检提示词](templates/巡检提示词模板.md) · [台账模板](templates/台账模板.md) · [完整演练与验收](examples/比价巡检演练.md)
+
+## 文件变了，技能就进步了吗？
+
+假设你有两份相同的技能。今天其中一份被同步服务更新，另一份还在教助手用旧命令。调度器显示任务成功，你却找不到报告。怎么判断这次修改有没有用？
+
+1. **先找执行时读的那一份。** 按副本记录文件大小和 SHA-256，比较上次核实的内容。指纹只能说明字节是否变化。结合写入记录与同步历史判断来源，查不清就保留两份，不按时间戳覆盖。
+2. **再看助手照着什么做。** 经验日志说“用指定解释器”，正文也这样写，示例第一行却还在用默认解释器。把规则和示例放在一起检查，测试时只给助手一份修订后的技能，看它第一步会怎么选。
+3. **最后查实际产出。** 把调度触发、有效输入、任务产出和行为验收分开记。入口显示成功却没有产物时，保留上次确认的处理进度，查明缺口再补跑。
+
+已有 v1.1.0 台账的读者可保留原编号与历史，按[新增字段](templates/台账模板.md#副本基线)补记下一次观察。首次采集无法推断过去是谁改的。跨端合并仍可参考[归档巡检复查](examples/归档巡检复查.md)。
 
 ## 十分钟试跑
 
@@ -42,7 +52,7 @@
 |---|---|---|
 | B 级试行 | 只有一起事件，无明确纠正 | 只记观察，第二起独立证据出现后再评估 |
 | `pending` | 技能改动已回读，等待验证 | 至少观察一个完整自然日，再查同类任务 |
-| `effective` | 后续同类任务触发规则、通过预设验收，未出现相关退步 | 保留证据，复发时重新评估 |
+| `effective` | 观察期已满，真实同类任务触发规则、通过预设验收，未出现相关退步 | 保留证据，复发时重新评估 |
 | `reverted` | 改动已撤回，恢复结果已回读验证 | 记录原因和复测结果 |
 
 撤回尚未成功时，标记“恢复待处理”并停止写入，不得提前记为 `reverted`。
@@ -65,4 +75,8 @@
 
 **Skill Evolution Patrol** is a Markdown workflow for reviewing an agent’s own skills. Start in read-only mode with the [worked example](examples/比价巡检演练.md). Review only evidence you are allowed to read. If raw conversations are restricted to the current day, use approved summaries for the previous day or record the gap.
 
-Two independent incidents or one explicit correction qualify a change for consideration. Apply at most three authorized edits per day, back up each file, and check the result. Mark an edit effective only after a later task exercises the rule and passes its acceptance test. Verify every rollback. After two weeks, a human reviews the evidence and decides whether to continue. The repository contains templates and an example in Chinese. It does not schedule jobs or grant access.
+Two independent incidents or one explicit correction qualify a change for consideration. Attempt at most three authorized changes per day across the same scope, including retries. Back up each file and verify every rollback. Observe at least one full calendar day after the change. Mark it effective only when a real follow-up task exercises the rule and passes its acceptance test without regressions.
+
+The [v1.2.0 exercise](examples/解释器与同步副本.md) shows how to trace a synced copy, catch an outdated command in a working example, and check a job's output even when its scheduler reports success. After two weeks, a human reviews the evidence and decides whether to continue. These Chinese templates and examples do not schedule jobs or grant access.
+
+[版本记录](docs/过程记录.md)
